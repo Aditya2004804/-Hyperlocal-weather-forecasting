@@ -4,5 +4,4 @@ checkpoints/
 __pycache__/
 data/satellite_images/*.png
 *.pt
-logs/*.png
 *.pyc
