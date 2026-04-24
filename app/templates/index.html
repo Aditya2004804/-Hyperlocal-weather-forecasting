@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hyperlocal Weather Forecasting</title>
+<style>
+  :root {
+    --bg: #0d1117; --surface: #161b22; --border: #30363d;
+    --accent: #58a6ff; --success: #3fb950; --warn: #d29922;
+    --danger: #f85149; --text: #c9d1d9; --muted: #8b949e;
+    --font: 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem 2rem;
+           display: flex; align-items: center; gap: 1rem; }
+  header h1 { font-size: 1.3rem; color: var(--accent); }
+  header span { font-size: 0.85rem; color: var(--muted); }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 1.5rem; font-size: 0.9rem; }
+  nav a:hover { color: var(--accent); }
+  main { max-width: 900px; margin: 3rem auto; padding: 0 1.5rem; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+          padding: 2rem; margin-bottom: 2rem; }
+  .card h2 { color: var(--accent); margin-bottom: 1rem; font-size: 1.1rem; }
+  .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.78rem;
+           font-weight: 600; }
+  .badge-ok  { background: #1a3a2a; color: var(--success); border: 1px solid var(--success); }
+  .badge-err { background: #3a1a1a; color: var(--danger);  border: 1px solid var(--danger);  }
+  .upload-zone { border: 2px dashed var(--border); border-radius: 8px; padding: 2.5rem; text-align: center;
+                 cursor: pointer; transition: border-color 0.2s; }
+  .upload-zone:hover { border-color: var(--accent); }
+  .upload-zone input { display: none; }
+  .upload-zone label { cursor: pointer; color: var(--accent); font-size: 0.95rem; }
+  .upload-zone p { color: var(--muted); font-size: 0.82rem; margin-top: 0.4rem; }
+  button { background: var(--accent); color: #0d1117; border: none; padding: 0.65rem 1.5rem;
+           border-radius: 6px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+           transition: opacity 0.2s; margin-top: 1rem; }
+  button:hover { opacity: 0.85; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  #result-box { display: none; margin-top: 1.5rem; background: #0d1117; border: 1px solid var(--border);
+                border-radius: 6px; padding: 1.5rem; }
+  .metric-row { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-top: 1rem; }
+  .metric { flex: 1; min-width: 130px; background: var(--bg); border: 1px solid var(--border);
+            border-radius: 8px; padding: 1rem; text-align: center; }
+  .metric .val { font-size: 1.8rem; font-weight: 700; color: var(--accent); }
+  .metric .lbl { font-size: 0.78rem; color: var(--muted); margin-top: 0.3rem; }
+  .prob-bar { margin-top: 1rem; }
+  .prob-row { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.5rem; font-size: 0.85rem; }
+  .prob-row .name { width: 70px; color: var(--muted); }
+  .bar { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.5s ease; }
+  .prob-row .pct { width: 45px; text-align: right; color: var(--text); }
+  #file-name { color: var(--muted); font-size: 0.83rem; margin-top: 0.6rem; }
+  footer { text-align: center; color: var(--muted); font-size: 0.78rem; padding: 2rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌦 Hyperlocal Weather Forecasting</h1>
+  <span>Multimodal AI · Explainable Predictions</span>
+  <nav style="margin-left:auto">
+    <a href="/">Upload</a>
+    <a href="/results">Results & XAI</a>
+  </nav>
+</header>
+<main>
+  <div class="card">
+    <h2>System Status</h2>
+    {% if model_ready %}
+      <span class="badge badge-ok">✓ Model Ready</span>
+      <span style="margin-left:0.5rem; font-size:0.85rem; color:var(--muted)">
+        Checkpoint loaded – ready for inference
+      </span>
+    {% else %}
+      <span class="badge badge-err">✗ Model Not Loaded</span>
+      <p style="color:var(--muted); margin-top:0.6rem; font-size:0.85rem">
+        Run <code>python main.py</code> first to train and save the model checkpoint.
+      </p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Upload Sensor Data &amp; Predict</h2>
+    <p style="color:var(--muted); font-size:0.85rem; margin-bottom:1rem">
+      Upload a CSV with columns: <code>temperature, humidity, pressure, wind_speed</code>
+      (at least 24 rows). The model will predict the next temperature value and weather type.
+    </p>
+    <div class="upload-zone" id="drop-zone">
+      <input type="file" id="csv-file" accept=".csv">
+      <label for="csv-file">📂 Click to select CSV file</label>
+      <p>or drag and drop here</p>
+    </div>
+    <div id="file-name"></div>
+    <button id="predict-btn" {% if not model_ready %}disabled{% endif %}>
+      🔮 Run Prediction
+    </button>
+
+    <div id="result-box">
+      <h3 style="color:var(--accent); margin-bottom:1rem">Prediction Results</h3>
+      <div class="metric-row">
+        <div class="metric">
+          <div class="val" id="r-temp">–</div>
+          <div class="lbl">Temperature (°C)</div>
+        </div>
+        <div class="metric">
+          <div class="val" id="r-class" style="font-size:1.2rem">–</div>
+          <div class="lbl">Weather Class</div>
+        </div>
+      </div>
+      <h4 style="margin-top:1.2rem; color:var(--muted); font-size:0.85rem">Class Probabilities</h4>
+      <div class="prob-bar" id="prob-bars"></div>
+    </div>
+  </div>
+</main>
+<footer>Hyperlocal Weather Forecasting · CNN + LSTM + Historical Fusion · SHAP + LIME XAI</footer>
+
+<script>
+const fileInput  = document.getElementById("csv-file");
+const predictBtn = document.getElementById("predict-btn");
+const resultBox  = document.getElementById("result-box");
+const fileLabel  = document.getElementById("file-name");
+
+fileInput.addEventListener("change", () => {
+  fileLabel.textContent = fileInput.files[0]?.name || "";
+});
+
+// Drag and drop
+const dropZone = document.getElementById("drop-zone");
+dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.style.borderColor = "var(--accent)"; });
+dropZone.addEventListener("dragleave", () => { dropZone.style.borderColor = "var(--border)"; });
+dropZone.addEventListener("drop", e => {
+  e.preventDefault();
+  dropZone.style.borderColor = "var(--border)";
+  if (e.dataTransfer.files.length) {
+    fileInput.files = e.dataTransfer.files;
+    fileLabel.textContent = e.dataTransfer.files[0].name;
+  }
+});
+
+predictBtn.addEventListener("click", async () => {
+  if (!fileInput.files.length) { alert("Please select a CSV file first."); return; }
+  predictBtn.disabled = true;
+  predictBtn.textContent = "⏳ Predicting …";
+
+  const form = new FormData();
+  form.append("file", fileInput.files[0]);
+
+  try {
+    const res  = await fetch("/predict", { method: "POST", body: form });
+    const data = await res.json();
+
+    if (data.error) { alert("Error: " + data.error); return; }
+
+    document.getElementById("r-temp").textContent  = data.temperature.toFixed(1) + " °C";
+    document.getElementById("r-class").textContent = data.weather_class.toUpperCase();
+
+    const probBars = document.getElementById("prob-bars");
+    probBars.innerHTML = "";
+    const colors = { clear: "#58a6ff", cloudy: "#d29922", rain: "#79c0ff" };
+    for (const [cls, p] of Object.entries(data.probabilities)) {
+      const pct = (p * 100).toFixed(1);
+      probBars.innerHTML += `
+        <div class="prob-row">
+          <span class="name">${cls}</span>
+          <div class="bar"><div class="bar-fill" style="width:${pct}%; background:${colors[cls]||'var(--accent)'}"></div></div>
+          <span class="pct">${pct}%</span>
+        </div>`;
+    }
+    resultBox.style.display = "block";
+  } catch(e) {
+    alert("Request failed: " + e.message);
+  } finally {
+    predictBtn.disabled = false;
+    predictBtn.textContent = "🔮 Run Prediction";
+  }
+});
+</script>
+</body>
+</html>

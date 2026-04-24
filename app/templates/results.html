@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Results & XAI – Hyperlocal Weather</title>
+<style>
+  :root {
+    --bg:#0d1117; --surface:#161b22; --border:#30363d;
+    --accent:#58a6ff; --success:#3fb950; --muted:#8b949e;
+    --text:#c9d1d9; --font:'Segoe UI',system-ui,sans-serif;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:var(--font); }
+  header { background:var(--surface); border-bottom:1px solid var(--border);
+           padding:1rem 2rem; display:flex; align-items:center; gap:1rem; }
+  header h1 { font-size:1.3rem; color:var(--accent); }
+  nav a { color:var(--muted); text-decoration:none; margin-left:1.5rem; font-size:0.9rem; }
+  nav a:hover { color:var(--accent); }
+  main { max-width:1100px; margin:2rem auto; padding:0 1.5rem; }
+  .section-title { font-size:1rem; color:var(--accent); margin:2rem 0 1rem;
+                   border-bottom:1px solid var(--border); padding-bottom:0.5rem; }
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; }
+  .plot-card { background:var(--surface); border:1px solid var(--border);
+               border-radius:8px; overflow:hidden; }
+  .plot-card h3 { padding:0.8rem 1rem; font-size:0.88rem; color:var(--muted);
+                  border-bottom:1px solid var(--border); background:var(--bg); }
+  .plot-card img { width:100%; display:block; }
+  .no-plot { padding:2rem; text-align:center; color:var(--muted); font-size:0.85rem; }
+  .metrics-table { width:100%; border-collapse:collapse; font-size:0.88rem; }
+  .metrics-table th { background:var(--bg); padding:0.6rem 1rem; text-align:left;
+                       color:var(--muted); border-bottom:1px solid var(--border); }
+  .metrics-table td { padding:0.6rem 1rem; border-bottom:1px solid var(--border); }
+  .metrics-table tr:last-child td { border-bottom:none; }
+  .val-good { color:var(--success); font-weight:600; }
+  footer { text-align:center; color:var(--muted); font-size:0.78rem; padding:2rem; }
+  @media(max-width:650px) { .grid-2 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌦 Hyperlocal Weather Forecasting</h1>
+  <nav style="margin-left:auto">
+    <a href="/">Upload</a>
+    <a href="/results">Results & XAI</a>
+  </nav>
+</header>
+<main>
+
+  {% if metrics %}
+  <h2 class="section-title">📊 Last Training Metrics</h2>
+  <div style="background:var(--surface); border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-bottom:2rem;">
+    <table class="metrics-table">
+      <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+      <tbody>
+        {% for k, v in metrics.items() %}
+        <tr><td>{{ k }}</td><td class="val-good">{{ "%.4f"|format(v|float) if v is not none else "–" }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <h2 class="section-title">📉 Training Curves</h2>
+  <div class="grid-2">
+    <div class="plot-card">
+      <h3>Loss Curve (Train vs Validation)</h3>
+      {% if plots.loss_curve %}
+        <img src="data:image/png;base64,{{ plots.loss_curve }}" alt="Loss curve">
+      {% else %}
+        <div class="no-plot">Not yet generated – run main.py</div>
+      {% endif %}
+    </div>
+    <div class="plot-card">
+      <h3>Prediction vs Actual (Temperature)</h3>
+      {% if plots.predictions %}
+        <img src="data:image/png;base64,{{ plots.predictions }}" alt="Predictions">
+      {% else %}
+        <div class="no-plot">Not yet generated – run main.py</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <h2 class="section-title">🎯 Classification</h2>
+  <div class="grid-2">
+    <div class="plot-card">
+      <h3>Confusion Matrix</h3>
+      {% if plots.confusion_matrix %}
+        <img src="data:image/png;base64,{{ plots.confusion_matrix }}" alt="Confusion matrix">
+      {% else %}
+        <div class="no-plot">Not yet generated – run main.py</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <h2 class="section-title">🔍 Explainable AI – SHAP</h2>
+  <div class="grid-2">
+    <div class="plot-card">
+      <h3>SHAP Summary (Global Feature Importance)</h3>
+      {% if plots.shap_summary %}
+        <img src="data:image/png;base64,{{ plots.shap_summary }}" alt="SHAP summary">
+      {% else %}
+        <div class="no-plot">Not yet generated – run main.py</div>
+      {% endif %}
+    </div>
+    <div class="plot-card">
+      <h3>SHAP Force Plot – Sample 0</h3>
+      {% if plots.shap_force %}
+        <img src="data:image/png;base64,{{ plots.shap_force }}" alt="SHAP force">
+      {% else %}
+        <div class="no-plot">Not yet generated – run main.py</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <h2 class="section-title">🔍 Explainable AI – LIME</h2>
+  <div class="grid-2">
+    <div class="plot-card">
+      <h3>LIME Local Explanation – Sample 0</h3>
+      {% if plots.lime_explanation %}
+        <img src="data:image/png;base64,{{ plots.lime_explanation }}" alt="LIME explanation">
+      {% else %}
+        <div class="no-plot">Not yet generated – run main.py</div>
+      {% endif %}
+    </div>
+  </div>
+
+</main>
+<footer>Hyperlocal Weather Forecasting · CNN + LSTM + Historical Fusion · SHAP + LIME XAI</footer>
+</body>
+</html>
